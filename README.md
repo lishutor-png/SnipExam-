@@ -50,7 +50,7 @@ Repositori ini sudah dilengkapi workflow **`.github/workflows/android-ci.yml`** 
 
 1. Push proyek ini ke repositori GitHub Anda (branch `main` atau `master`), atau jalankan manual lewat tab **Actions** -> **Android CI (SnipExam)** -> **Run workflow**.
 2. Workflow akan otomatis:
-   - Menyiapkan JDK 17, Android SDK, dan Gradle `9.3.1`
+   - Menyiapkan JDK 21, Android SDK 36.1, dan Gradle `9.3.1`
    - Mendekode `debug.keystore.base64` menjadi `debug.keystore` untuk penandatanganan `debugConfig`
    - Menjalankan seluruh unit test & Robolectric UI test (`gradle :app:testDebugUnitTest`)
    - Membangun APK pengujian (`gradle :app:assembleDebug`)
