@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Pearl-White Shield -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,16L84,28V53C84,71.5 71,86.2 54,91.5C37,86.2 24,71.5 24,53V28L54,16Z" />
+    <!-- Subtle inner shield outline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#DCE6FA"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:pathData="M54,21.5L78.5,31.2V52.5C78.5,68.2 67.6,80.6 54,85.4C40.4,80.6 29.5,68.2 29.5,52.5V31.2L54,21.5Z" />
+    <!-- Smooth Curved Royal Blue S -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1E40AF"
+        android:strokeWidth="8.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M63,40C59.5,35.5 46.5,35.5 43.8,42.2C41.2,48.5 48,51 54.5,52.8C61.5,54.8 66,58 63.5,65C60.8,72 46.5,72 42.2,66" />
+    <!-- White Separator Ring for Badge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M77,63A17,17 0 1,0 77,97A17,17 0 1,0 77,63Z" />
+    <!-- Golden Checkmark Seal -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M77,66A14,14 0 1,0 77,94A14,14 0 1,0 77,66Z" />
+    <!-- Crisp White Checkmark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M70.5,80.5L75.2,85.2L84,75" />
+</vector>

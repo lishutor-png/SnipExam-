@@ -1,0 +1,6 @@
+{
+  "name": "SnipExam",
+  "description": "SnipExam — Secure Examination Application (Smart • Secure • Simple) untuk pelaksanaan ujian sekolah Android yang aman.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

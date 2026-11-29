@@ -1,0 +1,253 @@
+<resources>
+    <string name="app_name">SnipExam</string>
+    <string name="app_tagline">Secure Examination Application</string>
+    <string name="app_slogan">Smart • Secure • Simple</string>
+
+    <!-- Navigation & Screen Titles -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_identity">Identitas Siswa</string>
+    <string name="nav_guide">Panduan</string>
+    <string name="nav_exam_prep">Persiapan Ujian</string>
+    <string name="nav_scan_qr">Scan QR Ujian</string>
+    <string name="nav_exam_confirm">Konfirmasi Ujian</string>
+    <string name="nav_exam_webview">Sesi Ujian</string>
+    <string name="nav_exit_exam">Selesaikan Ujian</string>
+    <string name="nav_session_recovery">Pemulihan Sesi Ujian</string>
+    <string name="nav_history">Riwayat Ujian</string>
+    <string name="nav_history_detail">Detail Riwayat Ujian</string>
+    <string name="cd_navigate_back">Kembali</string>
+    <string name="cd_examguard_logo">Logo perisai SnipExam dengan huruf S dan tanda centang</string>
+
+    <!-- Home Screen -->
+    <string name="home_purpose_summary">Browser ujian resmi untuk memindai QR pengawas, menjaga fokus pengerjaan, dan mencatat riwayat sesi secara aman.</string>
+    <string name="home_security_status_title">Status Keamanan Perangkat</string>
+    <string name="home_student_identity_title">Identitas Siswa Aktif</string>
+    <string name="home_student_identity_empty">Belum ada data siswa tersimpan. Lengkapi identitas sebelum memulai ujian.</string>
+    <string name="home_student_identity_cta_fill">Isi Identitas</string>
+    <string name="home_student_identity_cta_edit">Ubah</string>
+    <string name="home_btn_start_exam">Mulai Ujian</string>
+    <string name="home_btn_start_exam_sub">Lanjutkan sesi terverifikasi atau pindai QR</string>
+    <string name="home_btn_scan_qr">Pindai QR Ujian</string>
+    <string name="home_btn_scan_qr_sub">Pindai QR Code resmi dari pengawas ujian</string>
+    <string name="home_btn_history">Riwayat Ujian</string>
+    <string name="home_btn_history_sub">Lihat riwayat ujian &amp; laporan aktivitas</string>
+    <string name="home_btn_guide">Panduan</string>
+    <string name="home_btn_guide_sub">Tata tertib ujian &amp; pengamanan perangkat</string>
+    <string name="home_version_format">SnipExam v%1$s (Build %2$d)</string>
+    <string name="home_active_session_banner_title">Sesi Ujian Aktif Ditemukan</string>
+    <string name="home_active_session_in_progress">Sesi ujian sedang berlangsung (%1$d catatan aktivitas). Ketuk untuk kembali ke browser ujian atau akhiri dengan kode guru.</string>
+    <string name="home_active_session_verified">QR ujian terverifikasi dan siap dimulai.</string>
+    <string name="home_active_session_resume_btn">Buka Sesi</string>
+    <string name="home_corrupted_session_desc">Sesi ujian sebelumnya tidak lengkap atau rusak sehingga tidak dilanjutkan otomatis. Bersihkan sesi ini agar dapat memindai QR baru.</string>
+    <string name="home_session_load_error_title">Gagal Membaca Sesi Sebelumnya</string>
+    <string name="home_session_load_error_desc">Data sesi lama bermasalah saat aplikasi dibuka, tetapi halaman utama tetap aman digunakan. Anda dapat mengatur ulang data sesi sementara.</string>
+    <string name="home_btn_clear_corrupted_session">Bersihkan Sesi</string>
+
+    <!-- Security Status -->
+    <string name="security_badge_locked">Mode Kiosk Penuh Aktif</string>
+    <string name="security_desc_locked">Perangkat terkunci penuh melalui Android Lock Task Mode (Device Owner).</string>
+    <string name="security_badge_pinned">Screen Pinning Aktif</string>
+    <string name="security_desc_pinned">Layar disematkan secara terbatas (bukan kunci kiosk penuh). Gunakan kode guru untuk melepas sesi.</string>
+    <string name="security_badge_device_owner">Siap Mode Kiosk Penuh</string>
+    <string name="security_desc_device_owner">Perangkat terkelola (Device Owner). Lock Task Mode siap diaktifkan saat ujian dimulai.</string>
+    <string name="security_badge_personal">Perangkat Pribadi (Standar)</string>
+    <string name="security_desc_personal">Bukan perangkat Device Owner. Android membatasi penguncian penuh di HP pribadi; sistem akan meminta Screen Pinning, mengaktifkan FLAG_SECURE, dan mencatat pelanggaran perpindahan aplikasi.</string>
+    <string name="security_detail_api_format">Android %1$s (API %2$d)</string>
+    <string name="security_detail_pinning_supported">Screen Pinning Tersedia</string>
+    <string name="security_detail_pinning_limited">Periksa Dukungan Pinning</string>
+
+    <!-- Student Identity Screen -->
+    <string name="identity_subtitle">Data disimpan secara lokal di perangkat ini agar tidak perlu diisi berulang kali pada sesi ujian berikutnya.</string>
+    <string name="identity_label_full_name">Nama Lengkap</string>
+    <string name="identity_hint_full_name">Contoh: Ahmad Fauzan Pratama</string>
+    <string name="identity_label_class_name">Kelas</string>
+    <string name="identity_hint_class_name">Contoh: XI TKJ 2</string>
+    <string name="identity_label_attendance">Nomor Absen</string>
+    <string name="identity_hint_attendance">Contoh: 14</string>
+    <string name="identity_btn_save">Simpan Identitas</string>
+    <string name="identity_saved_banner">Identitas siswa tersimpan di penyimpanan lokal.</string>
+    <string name="identity_error_name_required">Nama lengkap wajib diisi (minimal 3 karakter).</string>
+    <string name="identity_error_class_required">Kelas wajib diisi (contoh: XI RPL 1).</string>
+    <string name="identity_error_attendance_required">Nomor absen wajib berupa angka yang valid (1–999).</string>
+    <string name="identity_privacy_note">SnipExam tidak menyimpan kata sandi akun Google atau Microsoft siswa.</string>
+
+    <!-- QR Scanner Screen -->
+    <string name="qr_scan_instruction">Posisikan QR Code resmi dari pengawas di dalam kotak pemindai.</string>
+    <string name="qr_scan_torch_on">Nyalakan Lampu</string>
+    <string name="qr_scan_torch_off">Matikan Lampu</string>
+    <string name="qr_camera_initializing">Menyiapkan kamera pemindai…</string>
+    <string name="qr_camera_unavailable_title">Kamera Tidak Dapat Diakses</string>
+    <string name="qr_camera_unavailable_desc">Kamera belakang tidak merespons saat ini. Pastikan tidak dipakai aplikasi lain lalu coba lagi.</string>
+    <string name="qr_camera_retry_btn">Muat Ulang Kamera</string>
+    <string name="qr_processing_label">Memverifikasi QR Code…</string>
+    <string name="qr_permission_title">Izin Kamera Diperlukan</string>
+    <string name="qr_permission_desc">SnipExam memerlukan akses kamera hanya untuk memindai QR Code ujian dari pengawas.</string>
+    <string name="qr_permission_btn">Izinkan Kamera</string>
+    <string name="qr_permission_settings_btn">Buka Pengaturan Izin</string>
+    <string name="qr_error_title">QR Code Ditolak</string>
+    <string name="qr_error_invalid_format">Format QR Code tidak sesuai standar SnipExam.</string>
+    <string name="qr_error_unsupported_url">Tautan ujian bukan domain Google Forms atau Microsoft Forms yang disetujui.</string>
+    <string name="qr_error_empty_code">Kode keluar pada QR Code tidak boleh kosong atau terlalu pendek.</string>
+    <string name="qr_error_unknown_key_id">Versi kunci QR SNX1 tidak dikenal atau belum dikonfigurasi pada aplikasi ini.</string>
+    <string name="qr_error_decryption_failed">QR terenkripsi SNX1 tidak valid, rusak, atau telah dimodifikasi.</string>
+    <string name="qr_error_rescan_btn">Pindai Ulang</string>
+
+    <!-- Exam Confirmation Screen -->
+    <string name="confirm_verified_badge">QR Berhasil Diverifikasi</string>
+    <string name="confirm_label_app">Aplikasi</string>
+    <string name="confirm_label_platform">Platform Ujian</string>
+    <string name="confirm_platform_google">Google Forms</string>
+    <string name="confirm_platform_microsoft">Microsoft Forms</string>
+    <string name="confirm_label_qr_status">Status QR</string>
+    <string name="confirm_status_qr_valid">QR Valid</string>
+    <string name="confirm_label_session_status">Status Sesi</string>
+    <string name="confirm_status_waiting">Menunggu dimulai</string>
+    <string name="confirm_device_unlocked_note">Perangkat masih normal. Pengamanan layar ujian baru aktif setelah Anda menekan Mulai Ujian.</string>
+    <string name="confirm_btn_start_exam">Mulai Ujian</string>
+    <string name="confirm_btn_cancel_session">Batalkan &amp; Pindai Ulang</string>
+    <string name="confirm_pinning_dialog_title">Aktifkan Penguncian Layar Ujian</string>
+    <string name="confirm_pinning_dialog_body">Perangkat pribadi akan menggunakan Screen Pinning saat ujian berlangsung. Ketuk "Sematkan / Pin" jika sistem Android menampilkan dialog konfirmasi. Sesi ini tidak mengklaim penguncian kiosk penuh.</string>
+    <string name="confirm_pinning_dialog_proceed">Lanjutkan ke Ujian</string>
+    <string name="confirm_pinning_dialog_cancel">Batal</string>
+    <string name="confirm_identity_required_title">Lengkapi Identitas Terlebih Dahulu</string>
+    <string name="confirm_identity_required_desc">Isi nama lengkap, kelas, dan nomor absen sebelum memulai ujian.</string>
+    <string name="confirm_btn_fill_identity">Isi Identitas Siswa</string>
+    <string name="confirm_personal_limitation_title">Keterbatasan Keamanan Perangkat Pribadi</string>
+    <string name="confirm_personal_limitation_body">Pada HP pribadi (non-Device Owner), sistem Android mengizinkan pengguna menolak atau melepas Screen Pinning. SnipExam tidak mengklaim penguncian penuh dan tetap melindungi sesi dengan FLAG_SECURE, filter domain, serta pencatatan keluar/split-screen.</string>
+    <string name="confirm_session_invalid_error">Data sesi QR tidak valid atau kedaluwarsa. Silakan pindai ulang QR ujian resmi.</string>
+
+    <!-- Exam WebView Screen -->
+    <string name="exam_btn_finish">Selesai Ujian</string>
+    <string name="exam_webview_loading">Memuat halaman ujian…</string>
+    <string name="exam_net_online">Online</string>
+    <string name="exam_net_offline">Offline — Koneksi terputus</string>
+    <string name="exam_offline_banner">Koneksi terputus. Sesi tetap aman; sambungkan internet lalu tekan Muat Ulang.</string>
+    <string name="exam_blocked_url_msg">Navigasi atau unduhan ke situs luar tidak diizinkan oleh SnipExam.</string>
+    <string name="exam_back_blocked_msg">Tombol kembali dinonaktifkan selama ujian. Gunakan tombol Selesai Ujian untuk keluar dengan kode guru.</string>
+    <string name="exam_load_error_title">Halaman Ujian Gagal Dimuat</string>
+    <string name="exam_load_error_desc">Periksa koneksi internet Anda, lalu coba muat ulang halaman formulir.</string>
+    <string name="exam_btn_retry">Coba Lagi</string>
+    <string name="exam_btn_reload">Muat Ulang</string>
+    <string name="exam_lock_full">Terkunci Penuh</string>
+    <string name="exam_lock_pinned">Screen Pinning</string>
+    <string name="exam_lock_none">Belum Disematkan</string>
+    <string name="exam_flag_secure_active">Anti-Screenshot</string>
+    <string name="exam_violation_banner">Perhatian: Terdeteksi aktivitas keluar/lepas kunci/split-screen (%1$d kali). Aktivitas dicatat pada sesi.</string>
+    <string name="exam_pinning_prompt_banner">Screen Pinning belum aktif. Tekan "Aktifkan Pinning" untuk menyematkan layar ujian.</string>
+    <string name="exam_unpinned_alert_banner">Screen Pinning terlepas dan dicatat! Tekan "Aktifkan Pinning" untuk mengunci layar kembali.</string>
+    <string name="exam_multi_window_banner">Mode Split-Screen / Multi-Window terdeteksi dan dicatat. Kembalikan ke layar penuh segera.</string>
+    <string name="exam_btn_activate_pinning">Aktifkan Pinning</string>
+    <string name="exam_status_in_progress">Ujian Berlangsung</string>
+    <string name="exam_status_time_expired">Waktu Habis</string>
+    <string name="exam_timer_remaining_label">Sisa Waktu</string>
+    <string name="exam_time_expired_title">Waktu Ujian Telah Berakhir</string>
+    <string name="exam_time_expired_body">Batas waktu ujian di SnipExam sudah habis. Jawaban pada Google Forms atau Microsoft Forms TIDAK terkirim otomatis. Pastikan Anda menekan tombol Kirim / Submit pada halaman formulir terlebih dahulu, lalu tekan SELESAI UJIAN.</string>
+    <string name="exam_time_expired_banner">Waktu ujian habis! Pastikan jawaban Forms sudah dikirim, lalu tekan SELESAI UJIAN.</string>
+    <string name="exam_time_expired_go_finish">Lanjut ke Selesai Ujian</string>
+    <string name="exam_time_expired_stay_submit">Cek &amp; Kirim Forms Dulu</string>
+
+    <!-- Exit Exam Code Screen -->
+    <string name="exit_title">Konfirmasi Akhiri Sesi Ujian</string>
+    <string name="exit_subtitle">Anda akan mengakhiri sesi ujian SnipExam. Pastikan Anda sudah menekan Kirim / Submit di Google Forms atau Microsoft Forms, lalu masukkan kode keluar dari guru/pengawas.</string>
+    <string name="exit_time_expired_note">Waktu ujian sudah habis. Pastikan formulir sudah dikirim sebelum memasukkan kode keluar.</string>
+    <string name="exit_code_label">Kode Keluar Guru</string>
+    <string name="exit_code_hint">Masukkan kode keluar dari pengawas</string>
+    <string name="exit_code_numeric_hint">Masukkan kode angka dari pengawas</string>
+    <string name="exit_btn_verify">Verifikasi</string>
+    <string name="exit_btn_back_to_exam">Kembali ke Halaman Ujian</string>
+    <string name="exit_error_empty">Masukkan kode keluar terlebih dahulu.</string>
+    <string name="exit_error_wrong_code">Kode keluar salah. Sesi ujian tetap aktif. Sisa percobaan: %1$d.</string>
+    <string name="exit_error_cooldown">Terlalu banyak percobaan salah. Tunggu %1$d detik sebelum mencoba lagi.</string>
+    <string name="exit_session_missing">Tidak ada sesi ujian aktif.</string>
+
+    <!-- Session Recovery Screen -->
+    <string name="recovery_title">Sesi Ujian Masih Aktif</string>
+    <string name="recovery_subtitle">SnipExam mendeteksi sesi ujian yang belum diselesaikan setelah aplikasi ditutup atau perangkat dimulai ulang. Anda tidak perlu memindai QR ulang.</string>
+    <string name="recovery_label_status">Status Sesi</string>
+    <string name="recovery_label_remaining_time">Sisa Waktu</string>
+    <string name="recovery_label_security">Keamanan Perangkat</string>
+    <string name="recovery_label_violations">Catatan Aktivitas</string>
+    <string name="recovery_violations_format">%1$d kali</string>
+    <string name="recovery_btn_resume">LANJUTKAN UJIAN</string>
+    <string name="recovery_btn_finish_with_code">Selesai Ujian (Kode Guru)</string>
+    <string name="recovery_corrupted_title">Data Sesi Tidak Lengkap atau Rusak</string>
+    <string name="recovery_corrupted_body">SnipExam mendeteksi data sesi ujian yang tidak lengkap atau rusak sehingga status sesi tidak dapat dipulihkan dengan aman. Bersihkan sesi rusak ini dan pindai ulang QR resmi dari pengawas.</string>
+    <string name="recovery_btn_clear_corrupted">Bersihkan Sesi &amp; Ke Beranda</string>
+
+    <!-- Exam Preparation Screen (Legacy/Fallback) -->
+    <string name="prep_title">Persiapan Sesi Ujian</string>
+    <string name="prep_mode_qr">Mode: Pindai QR Code Ujian</string>
+    <string name="prep_mode_start">Mode: Mulai Sesi Ujian</string>
+    <string name="prep_identity_verified">Identitas Siswa Terverifikasi</string>
+    <string name="prep_identity_missing">Identitas Siswa Belum Lengkap</string>
+    <string name="prep_identity_missing_desc">Lengkapi nama, kelas, dan nomor absen terlebih dahulu sebelum mengikuti ujian.</string>
+    <string name="prep_btn_fill_identity">Lengkapi Identitas Siswa</string>
+    <string name="prep_stage_notice_title">Kesiapan Modul SnipExam</string>
+    <string name="prep_stage_notice_body">Gunakan tombol Pindai QR Ujian di Beranda untuk memindai QR Code resmi dari guru dan memulai ujian.</string>
+
+    <!-- Guide Screen -->
+    <string name="guide_title">Panduan SnipExam</string>
+    <string name="guide_intro">Ikuti langkah dan tata tertib SnipExam berikut agar ujian berjalan lancar, cerdas, aman, dan sederhana.</string>
+    <string name="guide_step_1_title">1. Lengkapi Identitas Siswa</string>
+    <string name="guide_step_1_body">Pastikan Nama Lengkap, Kelas, dan Nomor Absen sesuai daftar hadir sekolah. Data tersimpan otomatis di HP untuk ujian berikutnya.</string>
+    <string name="guide_step_2_title">2. Pindai QR Code dari Pengawas</string>
+    <string name="guide_step_2_body">Gunakan tombol Pindai QR Ujian untuk memindai kode sesi ujian resmi (Google Forms atau Microsoft Forms yang disetujui sekolah).</string>
+    <string name="guide_step_3_title">3. Ketentuan Penguncian Layar</string>
+    <string name="guide_step_3_body">Pada perangkat sekolah (Device Owner), Lock Task Mode aktif otomatis. Pada HP pribadi, setujui dialog Screen Pinning agar sesi tetap aman.</string>
+    <string name="guide_step_4_title">4. Larangan Selama Ujian</string>
+    <string name="guide_step_4_body">Dilarang berpindah aplikasi, membuka split-screen, atau keluar dari halaman ujian. Aktivitas keluar/background akan dicatat oleh sistem.</string>
+    <string name="guide_step_5_title">5. Mengakhiri Ujian</string>
+    <string name="guide_step_5_body">Setelah mengirim jawaban pada formulir, tekan Selesai Ujian lalu masukkan kode keluar dari guru/pengawas untuk menutup sesi dengan aman.</string>
+
+    <!-- Exam History & Activity Report -->
+    <string name="history_stats_title">Statistik Sesi Ujian</string>
+    <string name="history_stat_total">Total Ujian</string>
+    <string name="history_stat_completed">Selesai</string>
+    <string name="history_stat_expired">Waktu Habis</string>
+    <string name="history_stat_interrupted">Terganggu</string>
+    <string name="history_stat_active">Berlangsung</string>
+    <string name="history_empty_title">Belum Ada Riwayat Ujian</string>
+    <string name="history_empty_body">Setiap sesi ujian yang dimulai akan otomatis tercatat di perangkat ini beserta laporan aktivitasnya.</string>
+    <string name="history_export_pdf">Ekspor PDF</string>
+    <string name="history_export_csv">Ekspor CSV</string>
+    <string name="history_delete_all_finished">Hapus Riwayat Selesai</string>
+    <string name="history_delete_item_cd">Hapus riwayat sesi</string>
+    <string name="history_active_protected_note">Sesi aktif dilindungi dan tidak dapat dihapus.</string>
+    <string name="history_delete_single_title">Hapus Riwayat Sesi?</string>
+    <string name="history_delete_single_body">Riwayat sesi ujian #%1$d beserta seluruh catatan aktivitasnya akan dihapus permanen dari perangkat ini.</string>
+    <string name="history_delete_all_title">Hapus Semua Riwayat Selesai?</string>
+    <string name="history_delete_all_body">Semua riwayat ujian yang sudah selesai, waktu habis, terganggu, atau dibatalkan akan dihapus. Sesi yang sedang berlangsung tetap dipertahankan.</string>
+    <string name="history_delete_confirm">Hapus</string>
+    <string name="history_delete_cancel">Batal</string>
+    <string name="history_export_empty_error">Belum ada riwayat ujian untuk diekspor.</string>
+    <string name="history_export_failed_error">Gagal membuat atau membagikan laporan: %1$s</string>
+    <string name="history_delete_failed_error">Gagal menghapus data riwayat dari penyimpanan lokal.</string>
+    <string name="history_share_pdf_title">Bagikan Laporan PDF SnipExam</string>
+    <string name="history_share_csv_title">Bagikan Laporan CSV SnipExam</string>
+    <string name="history_loading">Memuat riwayat ujian…</string>
+    <string name="history_card_date_label">Tanggal</string>
+    <string name="history_card_start_label">Jam Mulai</string>
+    <string name="history_card_duration_label">Durasi</string>
+    <string name="history_session_id_format">Sesi #%1$d</string>
+    <string name="history_logs_count_format">%1$d catatan aktivitas</string>
+
+    <!-- Exam History Detail -->
+    <string name="history_detail_not_found_title">Data Riwayat Tidak Ditemukan</string>
+    <string name="history_detail_not_found_body">Riwayat ujian ini mungkin telah dihapus dari penyimpanan lokal.</string>
+    <string name="history_detail_section_summary">Ringkasan Pelaksanaan Ujian</string>
+    <string name="history_detail_label_session_id">ID Sesi</string>
+    <string name="history_detail_label_student">Siswa</string>
+    <string name="history_detail_label_platform">Platform</string>
+    <string name="history_detail_label_date">Tanggal Ujian</string>
+    <string name="history_detail_label_start_time">Jam Mulai</string>
+    <string name="history_detail_label_end_time">Jam Selesai</string>
+    <string name="history_detail_label_duration">Durasi</string>
+    <string name="history_detail_label_status">Status Akhir</string>
+    <string name="history_detail_label_security">Penguncian Perangkat</string>
+    <string name="history_detail_label_note">Keterangan Hasil / Gangguan</string>
+    <string name="history_detail_section_logs">Kronologi Aktivitas Siswa</string>
+    <string name="history_detail_logs_legend">Terdeteksi = kejadian sistem pasti  •  Indikasi = perpindahan latar, jaringan, atau lepas kunci (bukan bukti mutlak kecurangan)</string>
+    <string name="history_detail_logs_empty">Belum ada catatan aktivitas yang direkam untuk sesi ini.</string>
+    <string name="history_log_badge_detected">Terdeteksi</string>
+    <string name="history_log_badge_indication">Indikasi</string>
+</resources>

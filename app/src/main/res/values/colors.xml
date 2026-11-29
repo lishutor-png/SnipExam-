@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="royal_blue_primary">#FF1640AE</color>
+    <color name="royal_blue_splash">#FF0D3FA2</color>
+    <color name="royal_blue_dark">#FF0F2D7A</color>
+    <color name="gold_accent">#FFF59E0B</color>
+    <color name="surface_light">#FFF8FAFC</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+</resources>
