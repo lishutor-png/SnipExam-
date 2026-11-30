@@ -91,6 +91,8 @@
     <string name="qr_error_unknown_key_id">Versi kunci QR terenkripsi tidak dikenal atau belum didukung pada aplikasi ini.</string>
     <string name="qr_error_decryption_failed">QR terenkripsi tidak valid, rusak, atau telah dimodifikasi.</string>
     <string name="qr_error_rescan_btn">Pindai Ulang</string>
+    <string name="qr_error_diagnostic_label">Tahap gagal (diagnostik): %1$s</string>
+    <string name="qr_error_diagnostic_unavailable">Diagnostik tidak diterima dari parser.</string>
 
     <!-- Exam Confirmation Screen -->
     <string name="confirm_verified_badge">QR Berhasil Diverifikasi</string>

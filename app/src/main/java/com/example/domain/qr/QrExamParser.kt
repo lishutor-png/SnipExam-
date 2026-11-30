@@ -20,6 +20,31 @@ enum class QrErrorReason {
     DECRYPTION_FAILED
 }
 
+enum class QrDiagnosticStage {
+    FORMAT_INVALID,
+    KEY_ID_UNKNOWN,
+    PUBLIC_KEY_INVALID,
+    ECDH_FAILED,
+    HKDF_FAILED,
+    GCM_AUTH_FAILED,
+    PLAINTEXT_INVALID,
+    URL_REJECTED
+}
+
+/**
+ * Safe, non-secret diagnostic metadata for troubleshooting QR compatibility.
+ * Never holds keys, shared secrets, plaintext, exam URLs, exit codes, or raw QR strings.
+ */
+data class QrParseDiagnostics(
+    val stage: QrDiagnosticStage,
+    val detailCode: String
+)
+
+data class QrParseDetailedResult(
+    val result: QrParseResult,
+    val diagnostics: QrParseDiagnostics? = null
+)
+
 sealed interface QrParseResult {
     data class Success(
         val examUrl: String,
@@ -49,8 +74,19 @@ object QrExamParser {
         keyResolver: Snx1KeyResolver = BuildConfigSnx1KeyResolver,
         s1KeyResolver: S1KeyResolver = EmbeddedS1KeyResolver
     ): QrParseResult {
+        return parseWithDiagnostics(rawQrText, keyResolver, s1KeyResolver).result
+    }
+
+    fun parseWithDiagnostics(
+        rawQrText: String?,
+        keyResolver: Snx1KeyResolver = BuildConfigSnx1KeyResolver,
+        s1KeyResolver: S1KeyResolver = EmbeddedS1KeyResolver
+    ): QrParseDetailedResult {
         if (rawQrText.isNullOrBlank()) {
-            return QrParseResult.Error(QrErrorReason.INVALID_FORMAT)
+            return QrParseDetailedResult(
+                result = QrParseResult.Error(QrErrorReason.INVALID_FORMAT),
+                diagnostics = QrParseDiagnostics(QrDiagnosticStage.FORMAT_INVALID, "empty_input")
+            )
         }
 
         val trimmed = rawQrText.trim()
@@ -64,9 +100,12 @@ object QrExamParser {
     private fun parseS1(
         rawS1Text: String,
         s1KeyResolver: S1KeyResolver
-    ): QrParseResult {
+    ): QrParseDetailedResult {
         return when (val decrypted = S1Crypto.decrypt(rawS1Text, s1KeyResolver)) {
-            is S1DecryptOutcome.Failure -> QrParseResult.Error(decrypted.reason)
+            is S1DecryptOutcome.Failure -> QrParseDetailedResult(
+                result = QrParseResult.Error(decrypted.reason),
+                diagnostics = decrypted.diagnostics
+            )
             is S1DecryptOutcome.Success -> validateExtractedFields(
                 rawUrl = decrypted.data.examUrl,
                 rawExitCode = decrypted.data.exitCode
@@ -77,9 +116,21 @@ object QrExamParser {
     private fun parseSnx1(
         rawSnx1Text: String,
         keyResolver: Snx1KeyResolver
-    ): QrParseResult {
+    ): QrParseDetailedResult {
         return when (val decrypted = Snx1Crypto.decrypt(rawSnx1Text, keyResolver)) {
-            is Snx1DecryptOutcome.Failure -> QrParseResult.Error(decrypted.reason)
+            is Snx1DecryptOutcome.Failure -> {
+                val diagStage = when (decrypted.reason) {
+                    QrErrorReason.INVALID_FORMAT -> QrDiagnosticStage.FORMAT_INVALID
+                    QrErrorReason.UNKNOWN_KEY_ID -> QrDiagnosticStage.KEY_ID_UNKNOWN
+                    QrErrorReason.DECRYPTION_FAILED -> QrDiagnosticStage.GCM_AUTH_FAILED
+                    QrErrorReason.UNSUPPORTED_URL -> QrDiagnosticStage.URL_REJECTED
+                    QrErrorReason.EMPTY_OR_INVALID_CODE -> QrDiagnosticStage.PLAINTEXT_INVALID
+                }
+                QrParseDetailedResult(
+                    result = QrParseResult.Error(decrypted.reason),
+                    diagnostics = QrParseDiagnostics(diagStage, "snx1_${decrypted.reason.name.lowercase(Locale.ROOT)}")
+                )
+            }
             is Snx1DecryptOutcome.Success -> validateExtractedFields(
                 rawUrl = decrypted.data.examUrl,
                 rawExitCode = decrypted.data.exitCode
@@ -87,10 +138,13 @@ object QrExamParser {
         }
     }
 
-    private fun parseLegacy(rawQrText: String): QrParseResult {
+    private fun parseLegacy(rawQrText: String): QrParseDetailedResult {
         val separatorIndex = rawQrText.indexOf(SEPARATOR)
         if (separatorIndex <= 0) {
-            return QrParseResult.Error(QrErrorReason.INVALID_FORMAT)
+            return QrParseDetailedResult(
+                result = QrParseResult.Error(QrErrorReason.INVALID_FORMAT),
+                diagnostics = QrParseDiagnostics(QrDiagnosticStage.FORMAT_INVALID, "missing_eg_separator")
+            )
         }
 
         val rawUrl = rawQrText.substring(0, separatorIndex).trim()
@@ -102,22 +156,37 @@ object QrExamParser {
     private fun validateExtractedFields(
         rawUrl: String,
         rawExitCode: String
-    ): QrParseResult {
+    ): QrParseDetailedResult {
         if (rawUrl.isEmpty()) {
-            return QrParseResult.Error(QrErrorReason.UNSUPPORTED_URL)
+            return QrParseDetailedResult(
+                result = QrParseResult.Error(QrErrorReason.UNSUPPORTED_URL),
+                diagnostics = QrParseDiagnostics(QrDiagnosticStage.URL_REJECTED, "url_empty")
+            )
         }
 
         if (!isValidExitCode(rawExitCode)) {
-            return QrParseResult.Error(QrErrorReason.EMPTY_OR_INVALID_CODE)
+            return QrParseDetailedResult(
+                result = QrParseResult.Error(QrErrorReason.EMPTY_OR_INVALID_CODE),
+                diagnostics = QrParseDiagnostics(
+                    QrDiagnosticStage.PLAINTEXT_INVALID,
+                    "exit_code_invalid(len=${rawExitCode.length})"
+                )
+            )
         }
 
         val platform = validateExamUrl(rawUrl)
-            ?: return QrParseResult.Error(QrErrorReason.UNSUPPORTED_URL)
+            ?: return QrParseDetailedResult(
+                result = QrParseResult.Error(QrErrorReason.UNSUPPORTED_URL),
+                diagnostics = QrParseDiagnostics(QrDiagnosticStage.URL_REJECTED, "url_not_allowlisted")
+            )
 
-        return QrParseResult.Success(
-            examUrl = rawUrl,
-            exitCode = rawExitCode,
-            platform = platform
+        return QrParseDetailedResult(
+            result = QrParseResult.Success(
+                examUrl = rawUrl,
+                exitCode = rawExitCode,
+                platform = platform
+            ),
+            diagnostics = null
         )
     }
 

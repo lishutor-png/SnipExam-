@@ -1,6 +1,5 @@
 package com.example.security
 
-import com.example.BuildConfig
 import com.example.domain.qr.Base64UrlNoPadding
 import java.security.KeyFactory
 import java.security.PrivateKey
@@ -12,54 +11,17 @@ fun interface Snx1KeyResolver {
 }
 
 /**
- * Resolves the pre-provisioned RSA-3072 private key for a given SNX1 Key ID
- * from BuildConfig (populated at build time via .env / AI Studio Secrets).
+ * Legacy RSA-3072 key resolver placeholder for SNX1 format.
  *
- * Never generates runtime keys, never embeds fallback/dummy production keys,
- * and never logs key material.
+ * Manual build-time environment variables (`SNX1_KEY_ID`, `SNX1_PRIVATE_KEY_B64`) have been
+ * retired because SnipExam now uses compact ECDH P-256 format `S1` with embedded Key ID `A1`
+ * ([EmbeddedS1KeyResolver]). Returns `null` unless a custom [Snx1KeyResolver] is injected.
  */
 object BuildConfigSnx1KeyResolver : Snx1KeyResolver {
 
     private const val REQUIRED_RSA_KEY_BITS = 3072
-    private const val UNCONFIGURED_PLACEHOLDER = "UNCONFIGURED"
 
-    private val lock = Any()
-
-    @Volatile
-    private var cachedKeyId: String? = null
-
-    @Volatile
-    private var cachedPrivateKey: PrivateKey? = null
-
-    override fun resolvePrivateKey(keyId: String): PrivateKey? {
-        val configuredId = BuildConfig.SNX1_KEY_ID.trim()
-        val configuredRawKey = BuildConfig.SNX1_PRIVATE_KEY_B64.trim()
-        if (!isConfiguredValue(configuredId) || !isConfiguredValue(configuredRawKey)) {
-            return null
-        }
-        if (keyId != configuredId) {
-            return null
-        }
-
-        val currentCachedId = cachedKeyId
-        val currentCachedKey = cachedPrivateKey
-        if (currentCachedId == configuredId && currentCachedKey != null) {
-            return currentCachedKey
-        }
-
-        return synchronized(lock) {
-            if (cachedKeyId == configuredId && cachedPrivateKey != null) {
-                cachedPrivateKey
-            } else {
-                val parsed = parseRsa3072Pkcs8PrivateKey(configuredRawKey)
-                if (parsed != null) {
-                    cachedKeyId = configuredId
-                    cachedPrivateKey = parsed
-                }
-                parsed
-            }
-        }
-    }
+    override fun resolvePrivateKey(keyId: String): PrivateKey? = null
 
     internal fun parseRsa3072Pkcs8PrivateKey(rawInput: String): PrivateKey? {
         val normalized = rawInput
@@ -84,9 +46,5 @@ object BuildConfigSnx1KeyResolver : Snx1KeyResolver {
         } finally {
             keyBytes.fill(0)
         }
-    }
-
-    private fun isConfiguredValue(value: String): Boolean {
-        return value.isNotEmpty() && !value.equals(UNCONFIGURED_PLACEHOLDER, ignoreCase = true)
     }
 }

@@ -1,9 +1,11 @@
 package com.example.ui.screens.scanner
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.repository.ExamSessionRepository
+import com.example.domain.qr.QrDiagnosticStage
 import com.example.domain.qr.QrErrorReason
 import com.example.domain.qr.QrExamParser
 import com.example.domain.qr.QrParseResult
@@ -20,6 +22,8 @@ data class QrScannerUiState(
     val isTorchEnabled: Boolean = false,
     val isProcessing: Boolean = false,
     val errorReason: QrErrorReason? = null,
+    val diagnosticStage: QrDiagnosticStage? = null,
+    val diagnosticDetail: String? = null,
     val verifiedNavigateReady: Boolean = false
 )
 
@@ -36,19 +40,40 @@ class QrScannerViewModel(
             return
         }
 
-        _uiState.update { it.copy(isScanningActive = false, isProcessing = true, errorReason = null) }
+        _uiState.update {
+            it.copy(
+                isScanningActive = false,
+                isProcessing = true,
+                errorReason = null,
+                diagnosticStage = null,
+                diagnosticDetail = null
+            )
+        }
 
         viewModelScope.launch {
-            val parsed = withContext(Dispatchers.Default) {
-                QrExamParser.parse(rawValue)
+            val detailed = withContext(Dispatchers.Default) {
+                QrExamParser.parseWithDiagnostics(rawValue)
             }
-            when (parsed) {
+            when (val parsed = detailed.result) {
                 is QrParseResult.Error -> {
+                    val diag = detailed.diagnostics
+                    if (diag != null) {
+                        // Safe non-secret stage log: never logs keys, secrets, URLs, exit codes, or plaintext
+                        runCatching {
+                            Log.w(TAG, "QR parse failed at stage=${diag.stage.name} (${diag.detailCode})")
+                        }
+                    } else {
+                        runCatching {
+                            Log.w(TAG, "QR parse failed without diagnostics (reason=${parsed.reason.name})")
+                        }
+                    }
                     _uiState.update {
                         it.copy(
                             isScanningActive = false,
                             isProcessing = false,
-                            errorReason = parsed.reason
+                            errorReason = parsed.reason,
+                            diagnosticStage = diag?.stage,
+                            diagnosticDetail = diag?.detailCode
                         )
                     }
                 }
@@ -60,6 +85,8 @@ class QrScannerViewModel(
                             isProcessing = false,
                             isScanningActive = false,
                             errorReason = null,
+                            diagnosticStage = null,
+                            diagnosticDetail = null,
                             verifiedNavigateReady = true
                         )
                     }
@@ -74,6 +101,8 @@ class QrScannerViewModel(
                 isScanningActive = true,
                 isProcessing = false,
                 errorReason = null,
+                diagnosticStage = null,
+                diagnosticDetail = null,
                 verifiedNavigateReady = false
             )
         }
@@ -85,6 +114,10 @@ class QrScannerViewModel(
 
     fun consumeVerifiedNavigation() {
         _uiState.update { it.copy(verifiedNavigateReady = false) }
+    }
+
+    private companion object {
+        const val TAG = "SnipExamQrDiag"
     }
 
     class Factory(

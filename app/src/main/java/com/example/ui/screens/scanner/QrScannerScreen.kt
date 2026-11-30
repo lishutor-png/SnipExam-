@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
@@ -79,6 +81,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.domain.qr.QrDiagnosticStage
 import com.example.domain.qr.QrErrorReason
 import com.example.ui.theme.brandColors
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -230,6 +233,8 @@ fun QrScannerScreen(
                     isTorchEnabled = uiState.isTorchEnabled,
                     isProcessing = uiState.isProcessing,
                     errorReason = uiState.errorReason,
+                    diagnosticStage = uiState.diagnosticStage,
+                    diagnosticDetail = uiState.diagnosticDetail,
                     onFlashAvailabilityChanged = { supported -> cameraSupportsFlash = supported },
                     onBarcodeDetected = viewModel::onBarcodeDetected,
                     onRetryScan = viewModel::resumeScanning
@@ -325,6 +330,8 @@ private fun CameraQrPreviewContent(
     isTorchEnabled: Boolean,
     isProcessing: Boolean,
     errorReason: QrErrorReason?,
+    diagnosticStage: QrDiagnosticStage?,
+    diagnosticDetail: String?,
     onFlashAvailabilityChanged: (Boolean) -> Unit,
     onBarcodeDetected: (String) -> Unit,
     onRetryScan: () -> Unit
@@ -582,55 +589,12 @@ private fun CameraQrPreviewContent(
                         }
                     }
                 } else if (errorReason != null) {
-                    val errorText = when (errorReason) {
-                        QrErrorReason.INVALID_FORMAT -> stringResource(R.string.qr_error_invalid_format)
-                        QrErrorReason.UNSUPPORTED_URL -> stringResource(R.string.qr_error_unsupported_url)
-                        QrErrorReason.EMPTY_OR_INVALID_CODE -> stringResource(R.string.qr_error_empty_code)
-                        QrErrorReason.UNKNOWN_KEY_ID -> stringResource(R.string.qr_error_unknown_key_id)
-                        QrErrorReason.DECRYPTION_FAILED -> stringResource(R.string.qr_error_decryption_failed)
-                    }
-
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("qr_error_card"),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(imageVector = Icons.Filled.ErrorOutline, contentDescription = null)
-                                Text(
-                                    text = stringResource(R.string.qr_error_title),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-                            Text(
-                                text = errorText,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            FilledTonalButton(
-                                onClick = onRetryScan,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("btn_rescan_qr")
-                            ) {
-                                Text(stringResource(R.string.qr_error_rescan_btn))
-                            }
-                        }
-                    }
+                    QrErrorCard(
+                        errorReason = errorReason,
+                        diagnosticStage = diagnosticStage,
+                        diagnosticDetail = diagnosticDetail,
+                        onRetryScan = onRetryScan
+                    )
                 } else {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
@@ -648,6 +612,92 @@ private fun CameraQrPreviewContent(
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun QrErrorCard(
+    errorReason: QrErrorReason,
+    diagnosticStage: QrDiagnosticStage?,
+    diagnosticDetail: String?,
+    onRetryScan: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val errorText = when (errorReason) {
+        QrErrorReason.INVALID_FORMAT -> stringResource(R.string.qr_error_invalid_format)
+        QrErrorReason.UNSUPPORTED_URL -> stringResource(R.string.qr_error_unsupported_url)
+        QrErrorReason.EMPTY_OR_INVALID_CODE -> stringResource(R.string.qr_error_empty_code)
+        QrErrorReason.UNKNOWN_KEY_ID -> stringResource(R.string.qr_error_unknown_key_id)
+        QrErrorReason.DECRYPTION_FAILED -> stringResource(R.string.qr_error_decryption_failed)
+    }
+
+    val diagnosticMessage = if (diagnosticStage != null) {
+        val diagCode = if (!diagnosticDetail.isNullOrBlank()) {
+            "${diagnosticStage.name} ($diagnosticDetail)"
+        } else {
+            diagnosticStage.name
+        }
+        stringResource(R.string.qr_error_diagnostic_label, diagCode)
+    } else {
+        stringResource(R.string.qr_error_diagnostic_unavailable)
+    }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("qr_error_card"),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(imageVector = Icons.Filled.ErrorOutline, contentDescription = null)
+                Text(
+                    text = stringResource(R.string.qr_error_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            Text(
+                text = errorText,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = diagnosticMessage,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .testTag("qr_error_diagnostic")
+                )
+            }
+            FilledTonalButton(
+                onClick = onRetryScan,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .minimumInteractiveComponentSize()
+                    .testTag("btn_rescan_qr")
+            ) {
+                Text(stringResource(R.string.qr_error_rescan_btn))
             }
         }
     }

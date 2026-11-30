@@ -13,6 +13,7 @@ import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECPoint
 import java.security.spec.X509EncodedKeySpec
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
@@ -28,7 +29,10 @@ internal data class S1PlaintextPayload(
 
 internal sealed interface S1DecryptOutcome {
     data class Success(val data: Snx1DecryptedData) : S1DecryptOutcome
-    data class Failure(val reason: QrErrorReason) : S1DecryptOutcome
+    data class Failure(
+        val reason: QrErrorReason,
+        val diagnostics: QrParseDiagnostics
+    ) : S1DecryptOutcome
 }
 
 /**
@@ -92,38 +96,42 @@ internal object S1Crypto {
     ): S1DecryptOutcome {
         val trimmed = rawQrText.trim()
         if (!trimmed.startsWith(PREFIX_WITH_DOT)) {
-            return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            return failure(QrErrorReason.INVALID_FORMAT, QrDiagnosticStage.FORMAT_INVALID, "prefix_missing")
         }
 
         val parts = trimmed.split('.')
         if (parts.size != 6 || parts[0] != PREFIX) {
-            return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            return failure(
+                QrErrorReason.INVALID_FORMAT,
+                QrDiagnosticStage.FORMAT_INVALID,
+                "parts_count=${parts.size}"
+            )
         }
 
         val keyId = parts[1]
         if (!KEY_ID_REGEX.matches(keyId)) {
-            return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            return failure(QrErrorReason.INVALID_FORMAT, QrDiagnosticStage.FORMAT_INVALID, "key_id_format_invalid")
         }
 
         val ephPubRaw = Base64UrlNoPadding.decodeStrict(parts[2])
-            ?: return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            ?: return failure(QrErrorReason.INVALID_FORMAT, QrDiagnosticStage.FORMAT_INVALID, "eph_pub_b64_invalid")
         val saltBytes = Base64UrlNoPadding.decodeStrict(parts[3])
         if (saltBytes == null) {
             ephPubRaw.fill(0)
-            return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            return failure(QrErrorReason.INVALID_FORMAT, QrDiagnosticStage.FORMAT_INVALID, "salt_b64_invalid")
         }
         val nonceBytes = Base64UrlNoPadding.decodeStrict(parts[4])
         if (nonceBytes == null) {
             ephPubRaw.fill(0)
             saltBytes.fill(0)
-            return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            return failure(QrErrorReason.INVALID_FORMAT, QrDiagnosticStage.FORMAT_INVALID, "nonce_b64_invalid")
         }
         val ciphertextBytes = Base64UrlNoPadding.decodeStrict(parts[5])
         if (ciphertextBytes == null) {
             ephPubRaw.fill(0)
             saltBytes.fill(0)
             nonceBytes.fill(0)
-            return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            return failure(QrErrorReason.INVALID_FORMAT, QrDiagnosticStage.FORMAT_INVALID, "cipher_b64_invalid")
         }
 
         var sharedSecret: ByteArray? = null
@@ -131,67 +139,184 @@ internal object S1Crypto {
         var plaintextBytes: ByteArray? = null
 
         return try {
-            if (ephPubRaw.size != EPHEMERAL_PUBLIC_KEY_BYTES ||
-                ephPubRaw[0] != UNCOMPRESSED_POINT_INDICATOR ||
-                saltBytes.size != SALT_BYTES ||
-                nonceBytes.size != NONCE_BYTES ||
-                ciphertextBytes.size < MIN_CIPHERTEXT_BYTES
-            ) {
-                return S1DecryptOutcome.Failure(QrErrorReason.DECRYPTION_FAILED)
+            // Stage 1: Validate decoded envelope component lengths
+            if (saltBytes.size != SALT_BYTES) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.FORMAT_INVALID,
+                    "salt_len=${saltBytes.size}"
+                )
+            }
+            if (nonceBytes.size != NONCE_BYTES) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.FORMAT_INVALID,
+                    "nonce_len=${nonceBytes.size}"
+                )
+            }
+            if (ciphertextBytes.size < MIN_CIPHERTEXT_BYTES) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.FORMAT_INVALID,
+                    "cipher_len=${ciphertextBytes.size}"
+                )
             }
 
+            // Stage 2: Validate and reconstruct ephemeral P-256 public key (65-byte 0x04 || X || Y)
+            if (ephPubRaw.size != EPHEMERAL_PUBLIC_KEY_BYTES) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.PUBLIC_KEY_INVALID,
+                    "eph_pub_len=${ephPubRaw.size}"
+                )
+            }
+            if (ephPubRaw[0] != UNCOMPRESSED_POINT_INDICATOR) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.PUBLIC_KEY_INVALID,
+                    "eph_pub_prefix=0x%02x".format(ephPubRaw[0])
+                )
+            }
+            val x = BigInteger(1, ephPubRaw.copyOfRange(1, 33))
+            val y = BigInteger(1, ephPubRaw.copyOfRange(33, 65))
+            if (!isPointOnP256Curve(x, y)) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.PUBLIC_KEY_INVALID,
+                    "eph_pub_not_on_p256"
+                )
+            }
             val ephemeralPublicKey = decodeP256UncompressedPublicKey(ephPubRaw)
-                ?: return S1DecryptOutcome.Failure(QrErrorReason.DECRYPTION_FAILED)
+                ?: return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.PUBLIC_KEY_INVALID,
+                    "eph_pub_keyfactory_failed"
+                )
 
+            // Stage 3: Resolve static P-256 private key for Key ID
             val staticPrivateKey = keyResolver.resolvePrivateKey(keyId)
-                ?: return S1DecryptOutcome.Failure(QrErrorReason.UNKNOWN_KEY_ID)
+                ?: return failure(
+                    QrErrorReason.UNKNOWN_KEY_ID,
+                    QrDiagnosticStage.KEY_ID_UNKNOWN,
+                    "key_id=$keyId"
+                )
 
             val ecPrivateKey = staticPrivateKey as? ECPrivateKey
-                ?: return S1DecryptOutcome.Failure(QrErrorReason.UNKNOWN_KEY_ID)
+                ?: return failure(
+                    QrErrorReason.UNKNOWN_KEY_ID,
+                    QrDiagnosticStage.KEY_ID_UNKNOWN,
+                    "key_type_not_ec"
+                )
             if (ecPrivateKey.params.curve.field.fieldSize != P256_FIELD_BITS) {
-                return S1DecryptOutcome.Failure(QrErrorReason.UNKNOWN_KEY_ID)
+                return failure(
+                    QrErrorReason.UNKNOWN_KEY_ID,
+                    QrDiagnosticStage.KEY_ID_UNKNOWN,
+                    "key_bits=${ecPrivateKey.params.curve.field.fieldSize}"
+                )
             }
 
-            val keyAgreement = KeyAgreement.getInstance("ECDH")
-            keyAgreement.init(ecPrivateKey)
-            keyAgreement.doPhase(ephemeralPublicKey, true)
-            sharedSecret = keyAgreement.generateSecret()
+            // Stage 4: ECDH shared secret agreement
+            sharedSecret = try {
+                val keyAgreement = KeyAgreement.getInstance("ECDH")
+                keyAgreement.init(ecPrivateKey)
+                keyAgreement.doPhase(ephemeralPublicKey, true)
+                keyAgreement.generateSecret()
+            } catch (e: Throwable) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.ECDH_FAILED,
+                    "ecdh_${e.javaClass.simpleName}"
+                )
+            }
 
             if (sharedSecret.size != 32) {
-                return S1DecryptOutcome.Failure(QrErrorReason.DECRYPTION_FAILED)
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.ECDH_FAILED,
+                    "shared_secret_len=${sharedSecret.size}"
+                )
             }
 
+            // Stage 5: HKDF-SHA256 key derivation
             val infoBytes = "$HKDF_INFO_PREFIX$keyId".toByteArray(StandardCharsets.UTF_8)
-            aesKeyBytes = hkdfSha256(
-                ikm = sharedSecret,
-                salt = saltBytes,
-                info = infoBytes,
-                outputLength = AES_KEY_BYTES
-            )
+            aesKeyBytes = try {
+                hkdfSha256(
+                    ikm = sharedSecret,
+                    salt = saltBytes,
+                    info = infoBytes,
+                    outputLength = AES_KEY_BYTES
+                )
+            } catch (e: Throwable) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.HKDF_FAILED,
+                    "hkdf_${e.javaClass.simpleName}"
+                )
+            }
 
+            if (aesKeyBytes.size != AES_KEY_BYTES) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.HKDF_FAILED,
+                    "aes_key_len=${aesKeyBytes.size}"
+                )
+            }
+
+            // Stage 6: AES-256-GCM decryption and authentication tag verification
             val aadString = "${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}"
             val aadBytes = aadString.toByteArray(StandardCharsets.UTF_8)
 
-            val aesCipher = Cipher.getInstance(AES_TRANSFORMATION)
-            val aesKeySpec = SecretKeySpec(aesKeyBytes, "AES")
-            val gcmSpec = GCMParameterSpec(GCM_TAG_BITS, nonceBytes)
-            aesCipher.init(Cipher.DECRYPT_MODE, aesKeySpec, gcmSpec)
-            aesCipher.updateAAD(aadBytes)
+            plaintextBytes = try {
+                val aesCipher = Cipher.getInstance(AES_TRANSFORMATION)
+                val aesKeySpec = SecretKeySpec(aesKeyBytes, "AES")
+                val gcmSpec = GCMParameterSpec(GCM_TAG_BITS, nonceBytes)
+                aesCipher.init(Cipher.DECRYPT_MODE, aesKeySpec, gcmSpec)
+                aesCipher.updateAAD(aadBytes)
+                aesCipher.doFinal(ciphertextBytes)
+            } catch (_: AEADBadTagException) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.GCM_AUTH_FAILED,
+                    "gcm_bad_tag"
+                )
+            } catch (e: Throwable) {
+                return failure(
+                    QrErrorReason.DECRYPTION_FAILED,
+                    QrDiagnosticStage.GCM_AUTH_FAILED,
+                    "gcm_${e.javaClass.simpleName}"
+                )
+            }
 
-            plaintextBytes = aesCipher.doFinal(ciphertextBytes)
+            // Stage 7: Strict UTF-8 and JSON plaintext validation
             if (plaintextBytes.isEmpty()) {
-                return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+                return failure(
+                    QrErrorReason.INVALID_FORMAT,
+                    QrDiagnosticStage.PLAINTEXT_INVALID,
+                    "plaintext_empty"
+                )
             }
 
             val jsonText = decodeStrictUtf8(plaintextBytes)
-                ?: return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+                ?: return failure(
+                    QrErrorReason.INVALID_FORMAT,
+                    QrDiagnosticStage.PLAINTEXT_INVALID,
+                    "plaintext_not_utf8"
+                )
 
             val payload = runCatching {
                 jsonParser.decodeFromString(S1PlaintextPayload.serializer(), jsonText)
-            }.getOrNull() ?: return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+            }.getOrNull() ?: return failure(
+                QrErrorReason.INVALID_FORMAT,
+                QrDiagnosticStage.PLAINTEXT_INVALID,
+                "plaintext_json_invalid"
+            )
 
             if (payload.v != EXPECTED_PAYLOAD_VERSION) {
-                return S1DecryptOutcome.Failure(QrErrorReason.INVALID_FORMAT)
+                return failure(
+                    QrErrorReason.INVALID_FORMAT,
+                    QrDiagnosticStage.PLAINTEXT_INVALID,
+                    "plaintext_version=${payload.v}"
+                )
             }
 
             S1DecryptOutcome.Success(
@@ -200,8 +325,6 @@ internal object S1Crypto {
                     exitCode = payload.c.trim()
                 )
             )
-        } catch (_: Throwable) {
-            S1DecryptOutcome.Failure(QrErrorReason.DECRYPTION_FAILED)
         } finally {
             ephPubRaw.fill(0)
             saltBytes.fill(0)
@@ -211,6 +334,17 @@ internal object S1Crypto {
             aesKeyBytes?.fill(0)
             plaintextBytes?.fill(0)
         }
+    }
+
+    private fun failure(
+        reason: QrErrorReason,
+        stage: QrDiagnosticStage,
+        detailCode: String
+    ): S1DecryptOutcome.Failure {
+        return S1DecryptOutcome.Failure(
+            reason = reason,
+            diagnostics = QrParseDiagnostics(stage = stage, detailCode = detailCode)
+        )
     }
 
     /**

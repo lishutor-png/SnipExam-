@@ -2,12 +2,14 @@ package com.example
 
 import com.example.domain.qr.Base64UrlNoPadding
 import com.example.domain.qr.ExamPlatform
+import com.example.domain.qr.QrDiagnosticStage
 import com.example.domain.qr.QrErrorReason
 import com.example.domain.qr.QrExamParser
 import com.example.domain.qr.QrParseResult
 import com.example.domain.qr.S1Crypto
 import com.example.domain.qr.S1PlaintextPayload
 import com.example.security.EmbeddedS1KeyResolver
+import com.example.security.S1KeyResolver
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -19,10 +21,12 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
@@ -296,6 +300,132 @@ class S1CryptoTest {
         val success = result as QrParseResult.Success
         assertEquals("004321", success.exitCode)
         assertEquals(ExamPlatform.GOOGLE_FORMS, success.platform)
+    }
+
+    @Test
+    fun `hkdfSha256 matches RFC 5869 Appendix A1 official SHA-256 test vector`() {
+        // RFC 5869 Section A.1 (Basic test case with SHA-256)
+        val ikm = ByteArray(22) { 0x0b }
+        val salt = hexToBytes("000102030405060708090a0b0c")
+        val info = hexToBytes("f0f1f2f3f4f5f6f7f8f9")
+        val expectedOkm = hexToBytes(
+            "3cb25f25faacd57a90434f64d0362f2a" +
+                "2d2d0a90cf1a5a4c5db02d56ecc4c5bf" +
+                "34007208d5b887185865"
+        )
+
+        val actualOkm = S1Crypto.hkdfSha256(
+            ikm = ikm,
+            salt = salt,
+            info = info,
+            outputLength = 42
+        )
+        assertArrayEquals(expectedOkm, actualOkm)
+    }
+
+    @Test
+    fun `diagnostics pinpoint every failure stage accurately without leaking secrets`() {
+        val validQr = encryptS1WithPublishedPublicKey(
+            examUrl = "https://docs.google.com/forms/d/e/1FAIpQLSeSecretUrl123/viewform",
+            exitCode = "009988"
+        )
+        val parts = validQr.split('.')
+
+        // 1. FORMAT_INVALID: segment count, Base64 padding, salt length
+        val badSegmentsDiag = QrExamParser.parseWithDiagnostics("S1.A1.onlythree").diagnostics
+        assertEquals(QrDiagnosticStage.FORMAT_INVALID, badSegmentsDiag?.stage)
+
+        val badBase64Diag = QrExamParser.parseWithDiagnostics(
+            parts.toMutableList().apply { this[3] = "${this[3]}=" }.joinToString(".")
+        ).diagnostics
+        assertEquals(QrDiagnosticStage.FORMAT_INVALID, badBase64Diag?.stage)
+
+        val badSaltLenDiag = QrExamParser.parseWithDiagnostics(
+            parts.toMutableList().apply { this[3] = Base64UrlNoPadding.encode(ByteArray(15) { 1 }) }.joinToString(".")
+        ).diagnostics
+        assertEquals(QrDiagnosticStage.FORMAT_INVALID, badSaltLenDiag?.stage)
+        assertEquals("salt_len=15", badSaltLenDiag?.detailCode)
+
+        // 2. PUBLIC_KEY_INVALID: 91-byte SPKI DER or 33-byte compressed key instead of 65-byte raw uncompressed point
+        val spki91 = loadPublishedA1PublicKey().encoded
+        val spkiQr = parts.toMutableList().apply {
+            this[2] = Base64UrlNoPadding.encode(spki91)
+        }.joinToString(".")
+        val spkiDiag = QrExamParser.parseWithDiagnostics(spkiQr).diagnostics
+        assertEquals(QrDiagnosticStage.PUBLIC_KEY_INVALID, spkiDiag?.stage)
+        assertEquals("eph_pub_len=${spki91.size}", spkiDiag?.detailCode)
+
+        val offCurveDiag = QrExamParser.parseWithDiagnostics(
+            parts.toMutableList().apply {
+                this[2] = Base64UrlNoPadding.encode(ByteArray(65).apply { this[0] = 0x04 })
+            }.joinToString(".")
+        ).diagnostics
+        assertEquals(QrDiagnosticStage.PUBLIC_KEY_INVALID, offCurveDiag?.stage)
+        assertEquals("eph_pub_not_on_p256", offCurveDiag?.detailCode)
+
+        // 3. KEY_ID_UNKNOWN
+        val unknownKeyDiag = QrExamParser.parseWithDiagnostics(
+            parts.toMutableList().apply { this[1] = "A2" }.joinToString(".")
+        ).diagnostics
+        assertEquals(QrDiagnosticStage.KEY_ID_UNKNOWN, unknownKeyDiag?.stage)
+        assertEquals("key_id=A2", unknownKeyDiag?.detailCode)
+
+        // 4. ECDH_FAILED (simulated mismatched EC private key wrapper reporting 256-bit field but invalid for ECDH)
+        val brokenEcdhResolver = S1KeyResolver { keyId ->
+            if (keyId != ACTIVE_KEY_ID) return@S1KeyResolver null
+            val real = EmbeddedS1KeyResolver.resolvePrivateKey(keyId) as ECPrivateKey
+            object : ECPrivateKey {
+                override fun getAlgorithm(): String = "EC"
+                override fun getFormat(): String? = null
+                override fun getEncoded(): ByteArray? = null
+                override fun getParams(): ECParameterSpec = real.params
+                override fun getS() = java.math.BigInteger.ZERO
+            }
+        }
+        val ecdhDiag = QrExamParser.parseWithDiagnostics(validQr, s1KeyResolver = brokenEcdhResolver).diagnostics
+        assertEquals(QrDiagnosticStage.ECDH_FAILED, ecdhDiag?.stage)
+
+        // 5. GCM_AUTH_FAILED (different AAD / HKDF info / wrong keypair / tampered tag)
+        val tamperedCipherQr = parts.toMutableList().apply {
+            val c = Base64UrlNoPadding.decodeStrict(this[5])!!
+            c[0] = (c[0].toInt() xor 0xFF).toByte()
+            this[5] = Base64UrlNoPadding.encode(c)
+        }.joinToString(".")
+        val gcmDiag = QrExamParser.parseWithDiagnostics(tamperedCipherQr).diagnostics
+        assertEquals(QrDiagnosticStage.GCM_AUTH_FAILED, gcmDiag?.stage)
+        assertEquals("gcm_bad_tag", gcmDiag?.detailCode)
+
+        // 6. PLAINTEXT_INVALID (valid encryption, but Generator used non-standard JSON keys or wrong version)
+        val wrongSchemaQr = encryptS1CustomPlaintext(
+            keyId = ACTIVE_KEY_ID,
+            recipientPublicKey = loadPublishedA1PublicKey(),
+            plaintextJson = """{"url":"https://docs.google.com/forms/d/e/1FAIpQLSeSecret/viewform","code":"009988"}"""
+        )
+        val plaintextDetailed = QrExamParser.parseWithDiagnostics(wrongSchemaQr)
+        assertEquals(QrDiagnosticStage.PLAINTEXT_INVALID, plaintextDetailed.diagnostics?.stage)
+        assertEquals("plaintext_json_invalid", plaintextDetailed.diagnostics?.detailCode)
+        // Ensure diagnostics never leaks URL, exit code, or plaintext
+        val diagSerialized = "${plaintextDetailed.diagnostics?.stage}|${plaintextDetailed.diagnostics?.detailCode}"
+        assertTrue(!diagSerialized.contains("docs.google.com"))
+        assertTrue(!diagSerialized.contains("009988"))
+        assertTrue(!diagSerialized.contains("Secret"))
+
+        // 7. URL_REJECTED (valid encryption and JSON schema, but unapproved domain)
+        val badUrlQr = encryptS1WithPublishedPublicKey(
+            examUrl = "https://unapproved-exam.example.org/test?secret=999",
+            exitCode = "009988"
+        )
+        val urlDetailed = QrExamParser.parseWithDiagnostics(badUrlQr)
+        assertEquals(QrDiagnosticStage.URL_REJECTED, urlDetailed.diagnostics?.stage)
+        assertEquals("url_not_allowlisted", urlDetailed.diagnostics?.detailCode)
+        assertTrue(!(urlDetailed.diagnostics?.detailCode ?: "").contains("unapproved-exam"))
+    }
+
+    private fun hexToBytes(hex: String): ByteArray {
+        val clean = hex.trim()
+        return ByteArray(clean.length / 2) { i ->
+            clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
     }
 
     private fun loadPublishedA1PublicKey(): ECPublicKey {
