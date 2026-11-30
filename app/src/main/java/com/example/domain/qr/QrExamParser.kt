@@ -1,6 +1,8 @@
 package com.example.domain.qr
 
 import com.example.security.BuildConfigSnx1KeyResolver
+import com.example.security.EmbeddedS1KeyResolver
+import com.example.security.S1KeyResolver
 import com.example.security.Snx1KeyResolver
 import java.net.URI
 import java.util.Locale
@@ -29,9 +31,10 @@ sealed interface QrParseResult {
 }
 
 /**
- * Parses and validates SnipExam QR payloads in either:
- * 1. Encrypted format: `SNX1.<KEY_ID>.<WRAPPED_KEY>.<NONCE>.<CIPHERTEXT>`
- * 2. Legacy format: `LINK_UJIAN|EG|KODE_KELUAR`
+ * Parses and validates SnipExam QR payloads in any supported format:
+ * 1. Compact ECDH P-256 format: `S1.<KEY_ID>.<EPHEMERAL_PUBLIC_KEY>.<SALT>.<NONCE>.<CIPHERTEXT>`
+ * 2. Legacy RSA-3072 format: `SNX1.<KEY_ID>.<WRAPPED_KEY>.<NONCE>.<CIPHERTEXT>`
+ * 3. Legacy plain format: `LINK_UJIAN|EG|KODE_KELUAR`
  */
 object QrExamParser {
 
@@ -43,17 +46,31 @@ object QrExamParser {
 
     fun parse(
         rawQrText: String?,
-        keyResolver: Snx1KeyResolver = BuildConfigSnx1KeyResolver
+        keyResolver: Snx1KeyResolver = BuildConfigSnx1KeyResolver,
+        s1KeyResolver: S1KeyResolver = EmbeddedS1KeyResolver
     ): QrParseResult {
         if (rawQrText.isNullOrBlank()) {
             return QrParseResult.Error(QrErrorReason.INVALID_FORMAT)
         }
 
         val trimmed = rawQrText.trim()
-        return if (trimmed.startsWith(Snx1Crypto.PREFIX_WITH_DOT)) {
-            parseSnx1(trimmed, keyResolver)
-        } else {
-            parseLegacy(rawQrText)
+        return when {
+            trimmed.startsWith(S1Crypto.PREFIX_WITH_DOT) -> parseS1(trimmed, s1KeyResolver)
+            trimmed.startsWith(Snx1Crypto.PREFIX_WITH_DOT) -> parseSnx1(trimmed, keyResolver)
+            else -> parseLegacy(rawQrText)
+        }
+    }
+
+    private fun parseS1(
+        rawS1Text: String,
+        s1KeyResolver: S1KeyResolver
+    ): QrParseResult {
+        return when (val decrypted = S1Crypto.decrypt(rawS1Text, s1KeyResolver)) {
+            is S1DecryptOutcome.Failure -> QrParseResult.Error(decrypted.reason)
+            is S1DecryptOutcome.Success -> validateExtractedFields(
+                rawUrl = decrypted.data.examUrl,
+                rawExitCode = decrypted.data.exitCode
+            )
         }
     }
 

@@ -88,8 +88,8 @@
     <string name="qr_error_invalid_format">Format QR Code tidak sesuai standar SnipExam.</string>
     <string name="qr_error_unsupported_url">Tautan ujian bukan domain Google Forms atau Microsoft Forms yang disetujui.</string>
     <string name="qr_error_empty_code">Kode keluar pada QR Code tidak boleh kosong atau terlalu pendek.</string>
-    <string name="qr_error_unknown_key_id">Versi kunci QR SNX1 tidak dikenal atau belum dikonfigurasi pada aplikasi ini.</string>
-    <string name="qr_error_decryption_failed">QR terenkripsi SNX1 tidak valid, rusak, atau telah dimodifikasi.</string>
+    <string name="qr_error_unknown_key_id">Versi kunci QR terenkripsi tidak dikenal atau belum didukung pada aplikasi ini.</string>
+    <string name="qr_error_decryption_failed">QR terenkripsi tidak valid, rusak, atau telah dimodifikasi.</string>
     <string name="qr_error_rescan_btn">Pindai Ulang</string>
 
     <!-- Exam Confirmation Screen -->
